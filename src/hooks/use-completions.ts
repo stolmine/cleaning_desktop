@@ -7,6 +7,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { completionApi } from '../lib/api';
 import type { NewCompletion } from '../db/schema';
 import { choreKeys } from './use-chores';
+import { progressKeys } from './use-progress';
+import { getSqlite } from '../db/client';
 
 /**
  * Query key factory for completions
@@ -79,16 +81,22 @@ export function useCompleteChore() {
       }
     },
     onSuccess: (_data, variables, context) => {
-      // Invalidate and refetch
-      if (context?.date) {
-        queryClient.invalidateQueries({ queryKey: choreKeys.forDate(context.date) });
-        queryClient.invalidateQueries({ queryKey: completionKeys.forDate(context.date) });
-      }
-      queryClient.invalidateQueries({
-        queryKey: completionKeys.forChore(variables.choreId),
-      });
-      // Invalidate progress queries as well
-      queryClient.invalidateQueries({ queryKey: ['progress'] });
+      const date = context?.date || new Date();
+
+      // Invalidate chore queries
+      queryClient.invalidateQueries({ queryKey: choreKeys.forDate(date) });
+      queryClient.invalidateQueries({ queryKey: choreKeys.all });
+
+      // Invalidate completion queries
+      queryClient.invalidateQueries({ queryKey: completionKeys.forDate(date) });
+      queryClient.invalidateQueries({ queryKey: completionKeys.forChore(variables.choreId) });
+
+      // Invalidate calendar queries (critical for calendar updates)
+      queryClient.invalidateQueries({ queryKey: ['chores-calendar'] });
+
+      // Invalidate progress queries with specific snapshot AND all progress
+      queryClient.invalidateQueries({ queryKey: progressKeys.snapshot(date) });
+      queryClient.invalidateQueries({ queryKey: progressKeys.all });
     },
   });
 }
@@ -100,14 +108,49 @@ export function useDeleteCompletion() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => completionApi.delete(id),
-    onSuccess: () => {
+    mutationFn: async (id: string) => {
+      // Get completion details before deletion for proper cache invalidation
+      const sqlite = getSqlite();
+      const rows = await sqlite.select<any[]>(
+        'SELECT chore_id, completed_at FROM completions WHERE id = ?',
+        [id]
+      );
+      const completion = rows[0];
+
+      // Delete the completion
+      await completionApi.delete(id);
+
+      // Return context for invalidation
+      return {
+        choreId: completion?.chore_id,
+        completedAt: completion?.completed_at
+      };
+    },
+    onSuccess: (result) => {
+      const date = result?.completedAt
+        ? new Date(result.completedAt)
+        : new Date();
+
       // Invalidate all completion queries
       queryClient.invalidateQueries({ queryKey: completionKeys.all });
+      queryClient.invalidateQueries({ queryKey: completionKeys.forDate(date) });
+
+      if (result?.choreId) {
+        queryClient.invalidateQueries({
+          queryKey: completionKeys.forChore(result.choreId)
+        });
+      }
+
       // Invalidate chore queries to update completion status
       queryClient.invalidateQueries({ queryKey: choreKeys.all });
+      queryClient.invalidateQueries({ queryKey: choreKeys.forDate(date) });
+
+      // Invalidate calendar
+      queryClient.invalidateQueries({ queryKey: ['chores-calendar'] });
+
       // Invalidate progress queries
-      queryClient.invalidateQueries({ queryKey: ['progress'] });
+      queryClient.invalidateQueries({ queryKey: progressKeys.all });
+      queryClient.invalidateQueries({ queryKey: progressKeys.snapshot(date) });
     },
   });
 }

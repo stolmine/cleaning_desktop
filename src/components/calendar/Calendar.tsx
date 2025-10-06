@@ -6,6 +6,7 @@ import { WeekView } from './WeekView';
 import { DayView } from './DayView';
 import { useCalendar } from '@/hooks/use-calendar';
 import { Card } from '@/components/ui/card';
+import { useDebug } from '@/hooks/use-debug';
 
 interface CalendarProps {
   initialDate?: Date;
@@ -13,6 +14,10 @@ interface CalendarProps {
 }
 
 export function Calendar({ initialDate, onDateSelect }: CalendarProps) {
+  const debugRef = useDebug({
+    componentName: 'Calendar',
+    borderColor: 'purple',
+  });
   const {
     currentDate,
     selectedDate,
@@ -66,7 +71,7 @@ export function Calendar({ initialDate, onDateSelect }: CalendarProps) {
   }, [goToNextPeriod, goToPreviousPeriod, goToToday, setView]);
 
   return (
-    <div className="space-y-6">
+    <div ref={debugRef} className="space-y-6">
       <CalendarHeader
         currentDate={currentDate}
         view={view}

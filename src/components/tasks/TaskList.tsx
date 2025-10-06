@@ -15,6 +15,7 @@ import { useCreateChore, useUpdateChore, useDeleteChore } from '@/hooks/use-chor
 import { useCompleteChore } from '@/hooks/use-completions';
 import type { Chore, ScheduleState, NewChore, NewCompletion } from '@/db/schema';
 import type { TaskFilter, TaskSort } from '@/lib/task-utils';
+import { useDebug } from '@/hooks/use-debug';
 
 export interface TaskListProps {
   tasks: (Chore & {
@@ -25,6 +26,10 @@ export interface TaskListProps {
 }
 
 export function TaskList({ tasks, showStats = true }: TaskListProps) {
+  const debugRef = useDebug({
+    componentName: 'TaskList',
+    borderColor: 'purple',
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<TaskFilter>({});
   const [sort, setSort] = useState<TaskSort>({
@@ -108,7 +113,7 @@ export function TaskList({ tasks, showStats = true }: TaskListProps) {
   };
 
   return (
-    <div className="space-y-6">
+    <div ref={debugRef} className="space-y-6">
       {showStats && <TaskStats tasks={tasks} />}
 
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">

@@ -21,11 +21,21 @@ import {
   calculateCompletionRateTimeSeries,
   calculateTrend,
 } from '@/lib/statistics';
+import { useDebug } from '@/hooks/use-debug';
 
 export function Dashboard() {
+  const debugRef = useDebug({
+    componentName: 'Dashboard',
+    borderColor: 'purple',
+  });
   const [timePeriod, setTimePeriod] = useState<TimePeriod>('today');
 
-  const today = new Date();
+  // Use useMemo to prevent creating new Date on every render
+  const today = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0); // Normalize to start of day
+    return d;
+  }, []);
   const { data: todayProgress, isLoading: progressLoading } = useTodayProgress();
   const { data: chores = [], isLoading: choresLoading } = useChores();
   const { data: todayCompletions = [] } = useCompletionsForDate(today);
@@ -110,7 +120,7 @@ export function Dashboard() {
 
   if (progressLoading || choresLoading) {
     return (
-      <div className="flex items-center justify-center h-screen">
+      <div className="flex items-center justify-center py-12">
         <div className="text-center">
           <motion.div
             animate={{ rotate: 360 }}
@@ -125,7 +135,7 @@ export function Dashboard() {
 
   if (!todayProgress) {
     return (
-      <div className="flex items-center justify-center h-screen">
+      <div className="flex items-center justify-center py-12">
         <div className="text-center">
           <p className="text-muted-foreground">No progress data available</p>
         </div>
@@ -134,8 +144,9 @@ export function Dashboard() {
   }
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      <div className="flex items-center justify-between">
+    <div ref={debugRef} className="flex-1 flex flex-col">
+      <div className="container mx-auto p-6 space-y-6 overflow-auto">
+        <div className="flex items-center justify-between">
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
@@ -187,6 +198,7 @@ export function Dashboard() {
         avgDailyCompletions={avgDailyCompletions}
         mostConsistentTask={mostConsistentTask}
       />
+      </div>
     </div>
   );
 }

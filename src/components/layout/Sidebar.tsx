@@ -11,6 +11,7 @@ import { NavLink } from 'react-router-dom';
 import { useUIStore } from '@/store/ui-store';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useDebug } from '@/hooks/use-debug';
 
 interface NavItem {
   path: string;
@@ -29,8 +30,14 @@ const navItems: NavItem[] = [
 export function Sidebar() {
   const { sidebarCollapsed, toggleSidebar } = useUIStore();
 
+  const debugRef = useDebug({
+    componentName: 'Sidebar',
+    borderColor: 'pink',
+  });
+
   return (
     <motion.aside
+      ref={debugRef}
       className={cn(
         'flex flex-col border-r bg-card transition-all duration-300',
         sidebarCollapsed ? 'w-[60px]' : 'w-[240px]'

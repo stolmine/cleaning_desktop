@@ -284,7 +284,7 @@ export async function seedDatabase(force = false) {
     for (const setting of defaultSettings) {
       const id = generateId('setting');
       await sqlite.execute(
-        `INSERT INTO settings (id, key, value, description, data_type)
+        `INSERT OR IGNORE INTO settings (id, key, value, description, data_type)
          VALUES (?, ?, ?, ?, ?)`,
         [id, setting.key, setting.value, setting.description, setting.dataType]
       );

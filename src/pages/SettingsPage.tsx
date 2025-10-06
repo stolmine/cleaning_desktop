@@ -5,12 +5,19 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useTheme } from '@/hooks/use-theme';
+import { useDebug } from '@/hooks/use-debug';
 
 export function SettingsPage() {
   const { theme, setTheme } = useTheme();
 
+  const debugRef = useDebug({
+    componentName: 'SettingsPage',
+    borderColor: 'cyan',
+  });
+
   return (
-    <PageContent>
+    <div ref={debugRef} className="flex-1 flex flex-col">
+      <PageContent>
       <PageHeader
         title="Settings"
         description="Customize your cleaning tracker experience"
@@ -130,5 +137,6 @@ export function SettingsPage() {
         </Card>
       </div>
     </PageContent>
+    </div>
   );
 }

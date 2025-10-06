@@ -129,7 +129,7 @@ export function DayView({ date, chores }: DayViewProps) {
             <CardContent className="space-y-2">
               {scheduledChores.map((chore, index) => (
                 <motion.div
-                  key={chore.id}
+                  key={`scheduled-${chore.id}-${index}`}
                   custom={index}
                   variants={listItemVariants}
                   initial="hidden"
@@ -182,7 +182,7 @@ export function DayView({ date, chores }: DayViewProps) {
             <CardContent className="space-y-2">
               {completedChores.map((chore, index) => (
                 <motion.div
-                  key={chore.id}
+                  key={`completed-${chore.id}-${index}`}
                   custom={index}
                   variants={listItemVariants}
                   initial="hidden"
@@ -224,7 +224,7 @@ export function DayView({ date, chores }: DayViewProps) {
             <CardContent className="space-y-2">
               {optionalChores.map((chore, index) => (
                 <motion.div
-                  key={chore.id}
+                  key={`optional-${chore.id}-${index}`}
                   custom={index}
                   variants={listItemVariants}
                   initial="hidden"

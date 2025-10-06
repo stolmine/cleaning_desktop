@@ -42,12 +42,10 @@ export const modalVariants: Variants = {
   hidden: {
     opacity: 0,
     scale: 0.95,
-    y: -10,
   },
   visible: {
     opacity: 1,
     scale: 1,
-    y: 0,
     transition: {
       duration: DURATIONS.standard,
       ease: EASINGS.emphasized,
@@ -56,7 +54,6 @@ export const modalVariants: Variants = {
   exit: {
     opacity: 0,
     scale: 0.95,
-    y: -10,
     transition: {
       duration: DURATIONS.fast,
       ease: EASINGS.fast,
@@ -79,11 +76,9 @@ export const backdropVariants: Variants = {
 export const pageTransitionVariants: Variants = {
   initial: {
     opacity: 0,
-    x: 20,
   },
   animate: {
     opacity: 1,
-    x: 0,
     transition: {
       duration: DURATIONS.emphasized,
       ease: EASINGS.emphasized,
@@ -91,10 +86,9 @@ export const pageTransitionVariants: Variants = {
   },
   exit: {
     opacity: 0,
-    x: -20,
     transition: {
-      duration: DURATIONS.emphasized,
-      ease: EASINGS.emphasized,
+      duration: DURATIONS.fast,
+      ease: EASINGS.fast,
     },
   },
 };

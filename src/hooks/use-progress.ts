@@ -3,6 +3,7 @@
  * Uses TanStack Query for data fetching and caching
  */
 
+import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { progressApi } from '../lib/api';
 
@@ -32,15 +33,24 @@ export function useProgress(date: Date) {
 
       return snapshot;
     },
-    staleTime: 1000 * 60, // 1 minute
+    staleTime: 0, // Always refetch when invalidated
   });
 }
 
 /**
  * Get today's progress
+ * Creates a stable date reference to prevent infinite refetch loops
  */
 export function useTodayProgress() {
-  return useProgress(new Date());
+  // Create a stable date normalized to start of day
+  // We use useMemo to ensure the date object reference stays the same
+  const today = React.useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, []);
+
+  return useProgress(today);
 }
 
 /**

@@ -113,9 +113,9 @@ export function WeekView({
               </button>
 
               <div className="space-y-2">
-                {chores.map((chore) => (
+                {chores.map((chore, choreIndex) => (
                   <motion.div
-                    key={chore.id}
+                    key={`${dateKey}-${chore.id}-${choreIndex}`}
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
                     className="flex items-start gap-2 p-2 rounded-md hover:bg-accent/50 transition-colors group"

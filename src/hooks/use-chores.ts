@@ -6,6 +6,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { choreApi } from '../lib/api';
 import type { NewChore } from '../db/schema';
+import { progressKeys } from './use-progress';
+import { completionKeys } from './use-completions';
 
 /**
  * Query key factory for chores
@@ -59,8 +61,17 @@ export function useCreateChore() {
   return useMutation({
     mutationFn: (chore: NewChore) => choreApi.create(chore),
     onSuccess: () => {
-      // Invalidate all chore queries to refetch
+      // Invalidate all chore queries
       queryClient.invalidateQueries({ queryKey: choreKeys.all });
+
+      // Invalidate calendar (new chore may appear in calendar)
+      queryClient.invalidateQueries({ queryKey: ['chores-calendar'] });
+
+      // Invalidate today's progress (affects total chores count)
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      queryClient.invalidateQueries({ queryKey: progressKeys.snapshot(today) });
+      queryClient.invalidateQueries({ queryKey: progressKeys.all });
     },
   });
 }
@@ -75,10 +86,22 @@ export function useUpdateChore() {
     mutationFn: ({ id, updates }: { id: string; updates: Partial<NewChore> }) =>
       choreApi.update(id, updates),
     onSuccess: (data, variables) => {
-      // Update the cache with the new data
+      // Update the detail cache with new data
       queryClient.setQueryData(choreKeys.detail(variables.id), data);
-      // Invalidate lists to refetch
-      queryClient.invalidateQueries({ queryKey: choreKeys.lists() });
+
+      // Invalidate all chore lists/queries
+      queryClient.invalidateQueries({ queryKey: choreKeys.all });
+
+      // Invalidate calendar
+      queryClient.invalidateQueries({ queryKey: ['chores-calendar'] });
+
+      // Invalidate progress (points may have changed)
+      queryClient.invalidateQueries({ queryKey: progressKeys.all });
+
+      // Invalidate completion history for this chore (name/details may have changed)
+      queryClient.invalidateQueries({
+        queryKey: completionKeys.forChore(variables.id)
+      });
     },
   });
 }
@@ -92,10 +115,23 @@ export function useDeleteChore() {
   return useMutation({
     mutationFn: (id: string) => choreApi.delete(id),
     onSuccess: (_, id) => {
-      // Remove from cache
+      // Remove detail from cache
       queryClient.removeQueries({ queryKey: choreKeys.detail(id) });
-      // Invalidate lists to refetch
-      queryClient.invalidateQueries({ queryKey: choreKeys.lists() });
+
+      // Invalidate all chore queries
+      queryClient.invalidateQueries({ queryKey: choreKeys.all });
+
+      // Invalidate calendar
+      queryClient.invalidateQueries({ queryKey: ['chores-calendar'] });
+
+      // Invalidate completions for this chore
+      queryClient.invalidateQueries({
+        queryKey: completionKeys.forChore(id)
+      });
+      queryClient.invalidateQueries({ queryKey: completionKeys.all });
+
+      // Invalidate progress
+      queryClient.invalidateQueries({ queryKey: progressKeys.all });
     },
   });
 }
@@ -112,6 +148,12 @@ export function useArchiveChore() {
     onSuccess: () => {
       // Invalidate all chore queries
       queryClient.invalidateQueries({ queryKey: choreKeys.all });
+
+      // Invalidate calendar (archived chores should be hidden)
+      queryClient.invalidateQueries({ queryKey: ['chores-calendar'] });
+
+      // Invalidate progress (active chores count changed)
+      queryClient.invalidateQueries({ queryKey: progressKeys.all });
     },
   });
 }
