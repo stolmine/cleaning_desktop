@@ -3,9 +3,9 @@
 ## Session Summary
 Successfully debugged and fixed a fully-featured cleaning habit tracker desktop application built with Tauri 2.0 + React 18 + TypeScript.
 
-## Current Status: ✅ FULLY FUNCTIONAL
+## Current Status: ✅ FULLY FUNCTIONAL WITH REAL-TIME UPDATES
 
-**All critical navigation/rendering issues have been resolved!**
+**All critical navigation/rendering issues and data synchronization problems have been resolved!**
 
 ### What Works:
 - ✅ Database (SQLite) with proper seeding and stable connections
@@ -14,10 +14,165 @@ Successfully debugged and fixed a fully-featured cleaning habit tracker desktop 
 - ✅ No bidirectional corruption between pages
 - ✅ No crashes or infinite loops
 - ✅ Stable application state across all routes
+- ✅ Real-time UI updates across all pages for all CRUD operations
+- ✅ Properly centered modals with smooth animations
+- ✅ Complete React Query cache invalidation strategy
 
 ---
 
-## Current Session - Navigation Bug Resolution (2025-10-06)
+## Latest Session - React Query & Modal Fixes (2025-10-06)
+
+### 14. **✅ REACT QUERY CACHE INVALIDATION** - Holistic UI Update System
+
+**Problem:** Task completions saved to database but Dashboard metrics and Calendar views didn't update without manual refresh. Updates only reflected on the Calendar day view where action was taken.
+
+**Root Cause Analysis:**
+Deployed 3 specialized AI agents to investigate:
+1. **Modification Points Agent** - Mapped all 5 CRUD operations across 8 components
+2. **Display Points Agent** - Documented all data consumption across Dashboard, Calendar, Tasks pages
+3. **Invalidation Gaps Agent** - Identified systematic missing query invalidations
+
+**Findings:**
+- ✅ Database writes working correctly (completions being saved)
+- ❌ Incomplete cache invalidation in all mutation hooks
+- ❌ `staleTime: 60s` on progress queries preventing refetches
+- ❌ Missing calendar query invalidations (`['chores-calendar']`)
+- ❌ Missing specific progress snapshot invalidations
+
+**Comprehensive Fixes Applied:**
+
+**File: `src/hooks/use-completions.ts`**
+1. **`useCompleteChore()` (lines 82-99)**
+   - ✅ Already had comprehensive invalidations (from previous session)
+   - Invalidates: chores (all + forDate), completions (all + forDate + forChore), calendar, progress (all + snapshot)
+
+2. **`useDeleteCompletion()` (lines 110-153) - MAJOR ENHANCEMENT**
+   - ✅ Enhanced to fetch completion details before deletion
+   - ✅ Now has date/chore context for targeted invalidation
+   - Previously: Only invalidated generic `['progress']`
+   - Now: Invalidates chores, completions, calendar, and specific progress snapshots
+   - Added SQL query to get `chore_id` and `completed_at` before deletion
+
+**File: `src/hooks/use-chores.ts`**
+3. **`useCreateChore()` (lines 58-77)**
+   - ✅ Added calendar invalidation (`['chores-calendar']`)
+   - ✅ Added progress invalidations (snapshot + all)
+   - Previously: Only invalidated `choreKeys.all`
+   - Impact: New tasks now appear immediately in calendar and update total chore counts
+
+4. **`useUpdateChore()` (lines 82-107)**
+   - ✅ Added calendar invalidation
+   - ✅ Added progress invalidation (for point changes)
+   - ✅ Added completion history invalidation (`completionKeys.forChore`)
+   - Previously: Only invalidated `choreKeys.lists()`
+   - Impact: Edited tasks update everywhere, including when points change
+
+5. **`useDeleteChore()` (lines 109-125)**
+   - ✅ Added calendar invalidation
+   - ✅ Added completion invalidations (forChore + all)
+   - ✅ Added progress invalidations
+   - Previously: Only removed from detail cache and invalidated lists
+   - Impact: Deleted tasks removed from all views immediately
+
+6. **`useArchiveChore()` (lines 142-159)**
+   - ✅ Added calendar invalidation
+   - ✅ Added progress invalidation
+   - Previously: Only invalidated `choreKeys.all`
+   - Impact: Archived tasks hide from calendar immediately
+
+**File: `src/hooks/use-progress.ts`**
+7. **Progress Query Configuration (line 36)**
+   - ✅ Changed `staleTime: 1000 * 60` (60 seconds) to `staleTime: 0`
+   - Impact: Progress queries refetch immediately when invalidated instead of staying "fresh"
+
+**Commit:** `6be536e` - Fix React Query cache invalidation and modal positioning issues
+
+**Result:**
+- ✅ Complete task → Dashboard + Calendar update instantly
+- ✅ Create task → Appears everywhere immediately
+- ✅ Edit task → Changes reflect across all views
+- ✅ Delete task → Removed from all views
+- ✅ Archive task → Hidden appropriately
+- ✅ Undo completion → Metrics recalculate instantly
+- ✅ No manual refresh required for any operation
+
+---
+
+### 15. **✅ MODAL POSITIONING FIXED** - CSS Transform Conflict Resolution
+
+**Problem:** Modals appeared in bottom-right corner, partially cut off and unusable. Multiple attempted fixes failed.
+
+**Investigation Journey:**
+
+**Attempt 1: Remove `y` animation from modalVariants**
+- Removed `y: -10` and `y: 0` from animation variants
+- ❌ Failed - modals still bottom-right
+
+**Attempt 2: Fix overflow constraints**
+- Moved `overflow-auto` from Dashboard root to inner container
+- Updated AppLayout main element structure
+- Simplified page wrapper components
+- ❌ Failed - modals still bottom-right
+
+**Attempt 3: Flexbox overlay centering pattern**
+- Added `flex items-center justify-center` to DialogOverlay
+- Removed `fixed` positioning from DialogContent
+- ❌ Failed - app turned completely gray, content invisible
+- Discovery: Overlay and Content are siblings, not parent-child
+
+**Root Cause Analysis (Deep Dive):**
+
+Deployed 3 specialized agents for fundamental investigation:
+1. **Dialog Component Analysis** - Examined DOM structure and asChild behavior
+2. **CSS Transform Research** - Researched Tailwind/Framer Motion interactions
+3. **Alternative Solutions** - Explored multiple fix approaches
+
+**The Fundamental Issue:**
+```
+CSS Transform Property Conflict
+├── Tailwind CSS classes: translate-x-[-50%] translate-y-[-50%]
+│   └── Compiles to: transform: translate(-50%, -50%) ...
+└── Framer Motion scale animation: scale: 0.95 → scale: 1
+    └── Inline style: transform: scale(1)
+```
+
+**CSS Specificity Rule:** Inline styles (Framer Motion) **completely override** class-based styles (Tailwind)
+
+**What Happens:**
+1. Tailwind sets: `left: 50%; top: 50%; transform: translate(-50%, -50%)`
+2. Framer Motion applies: `style="transform: scale(1)"` (inline)
+3. Inline style wins, replacing the translate entirely
+4. Result: Modal at `left: 50%; top: 50%` with NO centering translation
+5. Visual: Top-left corner of modal at center of screen → appears bottom-right
+
+**The Solution: transformTemplate**
+
+**File: `src/components/ui/dialog.tsx`**
+- **Line 56:** Added `transformTemplate={({ scale }) => `translate(-50%, -50%) scale(${scale})`}`
+- **Line 58:** Kept `fixed left-[50%] top-[50%]` positioning
+
+**How transformTemplate works:**
+- Manually composes the transform string
+- Combines centering translate with Framer Motion's scale
+- Returns: `translate(-50%, -50%) scale(1)` as single inline style
+- Both centering AND animation work together
+
+**Additional fixes:**
+- Removed conflicting `y` animation from modalVariants (animations.ts:45, 50, 59)
+- Kept `scale` and `opacity` animations for smooth fade-in effect
+- Reverted flexbox centering attempt (DialogOverlay back to backdrop only)
+
+**Commit:** `6be536e` - Fix React Query cache invalidation and modal positioning issues
+
+**Result:**
+- ✅ Modals properly centered on screen
+- ✅ Scale-up animation works smoothly
+- ✅ No CSS transform conflicts
+- ✅ CompletionModal, TaskForm, DeleteConfirmation all centered correctly
+
+---
+
+## Previous Session - Navigation Bug Resolution (2025-10-06)
 
 ### 13. **✅ CRITICAL NAVIGATION BUG FIXED** - The Perfect Storm Resolution
 
