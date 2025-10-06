@@ -32,6 +32,28 @@ function formatDate(date: Date): string {
   return date.toISOString().split('T')[0] ?? '';
 }
 
+/**
+ * Convert snake_case keys to camelCase
+ * SQLite returns snake_case but TypeScript expects camelCase
+ */
+function toCamelCase(obj: any): any {
+  if (obj === null || obj === undefined) return obj;
+  if (typeof obj !== 'object') return obj;
+
+  if (Array.isArray(obj)) {
+    return obj.map(item => toCamelCase(item));
+  }
+
+  const result: any = {};
+  for (const key in obj) {
+    if (obj.hasOwnProperty(key)) {
+      const camelKey = key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+      result[camelKey] = toCamelCase(obj[key]);
+    }
+  }
+  return result;
+}
+
 // ==================== CHORE API ====================
 
 export const choreApi = {
@@ -44,8 +66,8 @@ export const choreApi = {
       ? 'SELECT * FROM chores WHERE deleted_at IS NULL ORDER BY priority DESC, created_at DESC'
       : 'SELECT * FROM chores WHERE deleted_at IS NULL AND is_archived = 0 ORDER BY priority DESC, created_at DESC';
 
-    const rows = await sqlite.select<Chore[]>(query);
-    return rows || [];
+    const rows = await sqlite.select<any[]>(query);
+    return toCamelCase(rows) || [];
   },
 
   /**
@@ -53,11 +75,12 @@ export const choreApi = {
    */
   async getById(id: string): Promise<Chore | null> {
     const sqlite = getSqlite();
-    const rows = await sqlite.select<Chore[]>(
+    const rows = await sqlite.select<any[]>(
       'SELECT * FROM chores WHERE id = ? AND deleted_at IS NULL',
       [id]
     );
-    return rows[0] || null;
+    const camelRows = toCamelCase(rows);
+    return camelRows[0] || null;
   },
 
   /**
@@ -71,18 +94,16 @@ export const choreApi = {
     const query = `
       SELECT
         c.*,
-        co.id as completion_id,
-        CASE WHEN co.id IS NOT NULL THEN 1 ELSE 0 END as completed
+        (SELECT id FROM completions WHERE chore_id = c.id AND DATE(completed_at) = ? LIMIT 1) as completion_id,
+        CASE WHEN (SELECT id FROM completions WHERE chore_id = c.id AND DATE(completed_at) = ? LIMIT 1) IS NOT NULL THEN 1 ELSE 0 END as completed
       FROM chores c
-      LEFT JOIN completions co ON c.id = co.chore_id
-        AND DATE(co.completed_at) = ?
       WHERE c.deleted_at IS NULL
         AND c.is_archived = 0
       ORDER BY c.priority DESC, c.created_at DESC
     `;
 
-    const rows = await sqlite.select<any[]>(query, [dateStr]);
-    return rows || [];
+    const rows = await sqlite.select<any[]>(query, [dateStr, dateStr]);
+    return toCamelCase(rows) || [];
   },
 
   /**
@@ -226,11 +247,13 @@ export const completionApi = {
     const sqlite = getSqlite();
     const dateStr = formatDate(date);
 
-    const rows = await sqlite.select<Completion[]>(
+    const rows = await sqlite.select<any[]>(
       'SELECT * FROM completions WHERE DATE(completed_at) = ? ORDER BY completed_at DESC',
       [dateStr]
     );
-    return rows || [];
+
+    const camelRows = toCamelCase(rows);
+    return Array.isArray(camelRows) ? camelRows : [];
   },
 
   /**
@@ -243,8 +266,8 @@ export const completionApi = {
       : 'SELECT * FROM completions WHERE chore_id = ? ORDER BY completed_at DESC';
 
     const params = limit ? [choreId, limit] : [choreId];
-    const rows = await sqlite.select<Completion[]>(query, params);
-    return rows || [];
+    const rows = await sqlite.select<any[]>(query, params);
+    return toCamelCase(rows) || [];
   },
 
   /**
@@ -276,14 +299,15 @@ export const completionApi = {
     // Update schedule state
     await scheduleStateApi.updateAfterCompletion(completion.choreId);
 
-    const rows = await sqlite.select<Completion[]>(
+    const rows = await sqlite.select<any[]>(
       'SELECT * FROM completions WHERE id = ?',
       [id]
     );
-    if (!rows || !rows[0]) {
+    const camelRows = toCamelCase(rows);
+    if (!camelRows || !camelRows[0]) {
       throw new Error(`Completion with id ${id} not found`);
     }
-    return rows[0];
+    return camelRows[0];
   },
 
   /**
@@ -293,14 +317,15 @@ export const completionApi = {
     const sqlite = getSqlite();
 
     // Get chore_id before deletion for schedule state update
-    const rows = await sqlite.select<Completion[]>(
+    const rows = await sqlite.select<any[]>(
       'SELECT chore_id FROM completions WHERE id = ?',
       [id]
     );
+    const camelRows = toCamelCase(rows);
 
-    if (rows[0]) {
+    if (camelRows[0]) {
       await sqlite.execute('DELETE FROM completions WHERE id = ?', [id]);
-      await scheduleStateApi.updateAfterCompletion(rows[0].choreId);
+      await scheduleStateApi.updateAfterCompletion(camelRows[0].choreId);
     }
   },
 };
@@ -313,11 +338,12 @@ export const scheduleStateApi = {
    */
   async get(choreId: string): Promise<ScheduleState | null> {
     const sqlite = getSqlite();
-    const rows = await sqlite.select<ScheduleState[]>(
+    const rows = await sqlite.select<any[]>(
       'SELECT * FROM schedule_states WHERE chore_id = ?',
       [choreId]
     );
-    return rows[0] || null;
+    const camelRows = toCamelCase(rows);
+    return camelRows[0] || null;
   },
 
   /**
@@ -340,12 +366,13 @@ export const scheduleStateApi = {
     const sqlite = getSqlite();
 
     // Get latest completion
-    const completions = await sqlite.select<Completion[]>(
+    const completions = await sqlite.select<any[]>(
       'SELECT * FROM completions WHERE chore_id = ? ORDER BY completed_at DESC LIMIT 1',
       [choreId]
     );
+    const camelCompletions = toCamelCase(completions);
 
-    const latestCompletion = completions[0];
+    const latestCompletion = camelCompletions[0];
     if (!latestCompletion) return;
 
     // Get all completions for streak calculation
@@ -386,8 +413,8 @@ export const scheduleStateApi = {
       ORDER BY ss.overdue_by DESC
     `;
 
-    const rows = await sqlite.select<Chore[]>(query);
-    return rows || [];
+    const rows = await sqlite.select<any[]>(query);
+    return toCamelCase(rows) || [];
   },
 };
 
@@ -399,16 +426,17 @@ export const settingsApi = {
    */
   async get(key: string): Promise<any> {
     const sqlite = getSqlite();
-    const rows = await sqlite.select<Setting[]>(
+    const rows = await sqlite.select<any[]>(
       'SELECT * FROM settings WHERE key = ?',
       [key]
     );
+    const camelRows = toCamelCase(rows);
 
-    if (rows[0]) {
+    if (camelRows[0]) {
       try {
-        return JSON.parse(rows[0].value);
+        return JSON.parse(camelRows[0].value);
       } catch {
-        return rows[0].value;
+        return camelRows[0].value;
       }
     }
     return null;
@@ -419,10 +447,11 @@ export const settingsApi = {
    */
   async getAll(): Promise<Record<string, any>> {
     const sqlite = getSqlite();
-    const rows = await sqlite.select<Setting[]>('SELECT * FROM settings');
+    const rows = await sqlite.select<any[]>('SELECT * FROM settings');
+    const camelRows = toCamelCase(rows);
 
     const settings: Record<string, any> = {};
-    rows.forEach((row) => {
+    camelRows.forEach((row) => {
       try {
         settings[row.key] = JSON.parse(row.value);
       } catch {
@@ -440,12 +469,13 @@ export const settingsApi = {
     const sqlite = getSqlite();
     const valueStr = JSON.stringify(value);
 
-    const existing = await sqlite.select<Setting[]>(
+    const existing = await sqlite.select<any[]>(
       'SELECT * FROM settings WHERE key = ?',
       [key]
     );
+    const camelExisting = toCamelCase(existing);
 
-    if (existing[0]) {
+    if (camelExisting[0]) {
       await sqlite.execute(
         'UPDATE settings SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?',
         [valueStr, key]
@@ -470,11 +500,12 @@ export const progressApi = {
     const sqlite = getSqlite();
     const dateStr = formatDate(date);
 
-    const rows = await sqlite.select<ProgressSnapshot[]>(
+    const rows = await sqlite.select<any[]>(
       'SELECT * FROM progress_snapshots WHERE date = ?',
       [dateStr]
     );
-    return rows[0] || null;
+    const camelRows = toCamelCase(rows);
+    return camelRows[0] || null;
   },
 
   /**
@@ -558,10 +589,10 @@ export const categoryApi = {
    */
   async getAll(): Promise<Category[]> {
     const sqlite = getSqlite();
-    const rows = await sqlite.select<Category[]>(
+    const rows = await sqlite.select<any[]>(
       'SELECT * FROM categories ORDER BY sort_order ASC, name ASC'
     );
-    return rows || [];
+    return toCamelCase(rows) || [];
   },
 
   /**
@@ -584,14 +615,15 @@ export const categoryApi = {
       ]
     );
 
-    const rows = await sqlite.select<Category[]>(
+    const rows = await sqlite.select<any[]>(
       'SELECT * FROM categories WHERE id = ?',
       [id]
     );
-    if (!rows || !rows[0]) {
+    const camelRows = toCamelCase(rows);
+    if (!camelRows || !camelRows[0]) {
       throw new Error(`Category with id ${id} not found`);
     }
-    return rows[0];
+    return camelRows[0];
   },
 
   /**
@@ -632,14 +664,15 @@ export const categoryApi = {
       values
     );
 
-    const rows = await sqlite.select<Category[]>(
+    const rows = await sqlite.select<any[]>(
       'SELECT * FROM categories WHERE id = ?',
       [id]
     );
-    if (!rows || !rows[0]) {
+    const camelRows = toCamelCase(rows);
+    if (!camelRows || !camelRows[0]) {
       throw new Error(`Category with id ${id} not found after update`);
     }
-    return rows[0];
+    return camelRows[0];
   },
 
   /**

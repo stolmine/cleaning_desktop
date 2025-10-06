@@ -4,54 +4,57 @@
  */
 
 import Database from '@tauri-apps/plugin-sql';
-import { drizzle } from 'drizzle-orm/sql-js';
-import * as schema from './schema';
 
 // Database instance (singleton)
-let dbInstance: ReturnType<typeof drizzle<typeof schema>> | null = null;
 let sqliteInstance: Database | null = null;
+let initializationPromise: Promise<Database> | null = null;
 
 /**
  * Initialize the database connection
  * This should be called once when the app starts
+ * Uses Database.get() to retrieve the preloaded connection from tauri.conf.json
  */
 export async function initDatabase() {
-  if (dbInstance) {
-    return dbInstance;
+  // If initialization is in progress, wait for it
+  if (initializationPromise) {
+    console.log('Database initialization already in progress, waiting...');
+    return initializationPromise;
+  }
+
+  // If instance already exists, return it immediately
+  if (sqliteInstance) {
+    console.log('Database already initialized');
+    return sqliteInstance;
   }
 
   try {
-    // Load SQLite database using Tauri plugin
-    sqliteInstance = await Database.load('sqlite:cleaning.db');
+    // Store initialization promise to prevent concurrent inits
+    initializationPromise = (async () => {
+      console.log('Retrieving preloaded database connection...');
 
-    // Create Drizzle instance
-    // Note: We're using sql-js adapter as a bridge
-    // The actual queries will go through Tauri's SQL plugin
-    dbInstance = drizzle(sqliteInstance as any, { schema });
+      // Get the preloaded database instance (from tauri.conf.json)
+      // This retrieves the existing connection without creating a new pool
+      const db = await Database.get('sqlite:cleaning.db');
 
-    console.log('Database initialized successfully');
+      console.log('Database connection retrieved successfully');
 
-    // Run migrations on first init
-    await runMigrations();
+      // Run migrations
+      await runMigrationsInternal(db);
 
-    return dbInstance;
+      console.log('Database initialized successfully');
+
+      return db;
+    })();
+
+    sqliteInstance = await initializationPromise;
+    return sqliteInstance;
   } catch (error) {
     console.error('Failed to initialize database:', error);
+    sqliteInstance = null; // Clear on failure
     throw error;
+  } finally {
+    initializationPromise = null; // Clear promise after completion
   }
-}
-
-/**
- * Get the database instance
- * Throws an error if the database hasn't been initialized
- */
-export function getDb() {
-  if (!dbInstance) {
-    throw new Error(
-      'Database not initialized. Call initDatabase() first.'
-    );
-  }
-  return dbInstance;
 }
 
 /**
@@ -67,11 +70,10 @@ export function getSqlite() {
 }
 
 /**
- * Run database migrations
+ * Run database migrations (internal version that accepts db instance)
  * Creates all tables if they don't exist
  */
-async function runMigrations() {
-  const sqlite = getSqlite();
+async function runMigrationsInternal(sqlite: Database) {
 
   try {
     // Create tables using raw SQL
@@ -222,7 +224,6 @@ export async function closeDatabase() {
   if (sqliteInstance) {
     await sqliteInstance.close();
     sqliteInstance = null;
-    dbInstance = null;
     console.log('Database connection closed');
   }
 }
