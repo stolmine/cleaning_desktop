@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "Bash(wc:*)",
+      "Bash(node:*)",
+      "Bash(rustc --version)",
+      "Bash(pnpm:*)",
+      "Bash(cargo --version)",
+      "Bash(npm create:*)",
+      "Bash(npm:*)",
+      "Bash(sudo chown:*)",
+      "Bash(tree:*)",
+      "Bash(cargo tree:*)",
+      "Bash(cargo check:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npx shadcn@latest add:*)",
+      "Read(//Users/why/repos/**)",
+      "Bash(test:*)",
+      "Bash(git add:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
