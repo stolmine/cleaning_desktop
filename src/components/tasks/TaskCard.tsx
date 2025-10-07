@@ -1,7 +1,6 @@
 import { motion } from 'framer-motion';
-import { Edit2, Trash2, Calendar, Flame, Circle, MoreVertical } from 'lucide-react';
+import { Edit2, Trash2, Calendar, Circle, MoreVertical } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -27,7 +26,6 @@ export interface TaskCardProps {
     completed?: boolean;
     scheduleState?: ScheduleState | null;
   };
-  onComplete?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
   disabled?: boolean;
@@ -35,7 +33,6 @@ export interface TaskCardProps {
 
 export function TaskCard({
   task,
-  onComplete,
   onEdit,
   onDelete,
   disabled = false,
@@ -52,13 +49,11 @@ export function TaskCard({
       initial="initial"
       whileHover={disabled ? undefined : "hover"}
       whileTap={disabled ? undefined : "tap"}
-      animate={task.completed ? "completed" : "initial"}
     >
       <Card
         className={cn(
           "relative overflow-hidden transition-all",
-          task.completed && "opacity-70",
-          isTaskOverdue && !task.completed && "border-destructive",
+          isTaskOverdue && "border-destructive",
           disabled && "pointer-events-none opacity-50"
         )}
         style={{
@@ -68,24 +63,10 @@ export function TaskCard({
       >
         <CardContent className="p-4">
           <div className="flex items-start gap-3">
-            <div className="flex items-start pt-0.5">
-              <Checkbox
-                checked={task.completed}
-                onCheckedChange={onComplete}
-                disabled={disabled}
-                className="h-5 w-5"
-              />
-            </div>
-
             <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
-                  <h3
-                    className={cn(
-                      "font-semibold text-base leading-tight",
-                      task.completed && "line-through text-muted-foreground"
-                    )}
-                  >
+                  <h3 className="font-semibold text-base leading-tight">
                     {task.name}
                   </h3>
                   {task.description && (
@@ -130,13 +111,6 @@ export function TaskCard({
               </div>
 
               <div className="flex flex-wrap items-center gap-3 mt-3">
-                {task.points > 0 && (
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-primary">
-                    <Circle className="h-3 w-3 fill-current" />
-                    <span>{task.points} pts</span>
-                  </div>
-                )}
-
                 {task.scheduleType !== 'none' && recurrence && (
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Calendar className="h-3 w-3" />
@@ -148,24 +122,17 @@ export function TaskCard({
                   <div
                     className={cn(
                       "flex items-center gap-1.5 text-xs font-medium",
-                      isTaskOverdue && !task.completed
+                      isTaskOverdue
                         ? "text-destructive"
                         : "text-muted-foreground"
                     )}
                   >
-                    {isTaskOverdue && !task.completed ? (
+                    {isTaskOverdue ? (
                       <Circle className="h-3 w-3 fill-destructive" />
                     ) : (
                       <Circle className="h-3 w-3" />
                     )}
                     <span>{formatDueDate(dueDate)}</span>
-                  </div>
-                )}
-
-                {task.scheduleState && (task.scheduleState.currentStreak ?? 0) > 0 && (
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-orange-500">
-                    <Flame className="h-3 w-3 fill-current" />
-                    <span>{task.scheduleState.currentStreak} day streak</span>
                   </div>
                 )}
 
@@ -176,14 +143,7 @@ export function TaskCard({
                 )}
               </div>
 
-              {task.scheduleState?.lastCompletedAt && (
-                <div className="text-xs text-muted-foreground mt-2">
-                  Last completed{' '}
-                  {new Date(task.scheduleState.lastCompletedAt).toLocaleDateString()}
-                </div>
-              )}
-
-              {isTaskOverdue && !task.completed && overdueDays > 0 && (
+              {isTaskOverdue && overdueDays > 0 && (
                 <div className="mt-2 text-xs font-medium text-destructive bg-destructive/10 px-2 py-1 rounded inline-block">
                   Overdue by {overdueDays} day{overdueDays !== 1 ? 's' : ''}
                 </div>

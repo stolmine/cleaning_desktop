@@ -21,10 +21,10 @@ export function TasksPage() {
         ) : (
           <>
             <PageHeader
-              title="Tasks"
-              description="Manage your cleaning chores and routines"
+              title="Task Library"
+              description="Create, edit, and organize your cleaning tasks"
             />
-            <TaskList tasks={chores} showStats={true} />
+            <TaskList tasks={chores} />
           </>
         )}
       </PageContent>

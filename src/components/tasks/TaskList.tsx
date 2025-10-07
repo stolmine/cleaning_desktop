@@ -6,14 +6,11 @@ import { TaskCard } from './TaskCard';
 import { TaskForm } from './TaskForm';
 import { TaskFilters } from './TaskFilters';
 import { TaskSearch } from './TaskSearch';
-import { TaskStats } from './TaskStats';
-import { CompletionModal } from './CompletionModal';
 import { DeleteConfirmation } from './DeleteConfirmation';
 import { listItemVariants } from '@/lib/animations';
 import { filterTasks, sortTasks } from '@/lib/task-utils';
 import { useCreateChore, useUpdateChore, useDeleteChore } from '@/hooks/use-chores';
-import { useCompleteChore } from '@/hooks/use-completions';
-import type { Chore, ScheduleState, NewChore, NewCompletion } from '@/db/schema';
+import type { Chore, ScheduleState, NewChore } from '@/db/schema';
 import type { TaskFilter, TaskSort } from '@/lib/task-utils';
 import { useDebug } from '@/hooks/use-debug';
 
@@ -22,10 +19,9 @@ export interface TaskListProps {
     completed?: boolean;
     scheduleState?: ScheduleState | null;
   })[];
-  showStats?: boolean;
 }
 
-export function TaskList({ tasks, showStats = true }: TaskListProps) {
+export function TaskList({ tasks }: TaskListProps) {
   const debugRef = useDebug({
     componentName: 'TaskList',
     borderColor: 'purple',
@@ -39,13 +35,11 @@ export function TaskList({ tasks, showStats = true }: TaskListProps) {
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingTask, setEditingTask] = useState<Chore | null>(null);
-  const [completingTask, setCompletingTask] = useState<Chore | null>(null);
   const [deletingTask, setDeletingTask] = useState<Chore | null>(null);
 
   const createChore = useCreateChore();
   const updateChore = useUpdateChore();
   const deleteChore = useDeleteChore();
-  const completeChore = useCompleteChore();
 
   const categories = useMemo(() => {
     const uniqueCategories = new Set(
@@ -83,29 +77,6 @@ export function TaskList({ tasks, showStats = true }: TaskListProps) {
     setEditingTask(null);
   };
 
-  const handleCompleteTask = async (task: Chore) => {
-    setCompletingTask(task);
-  };
-
-  const handleConfirmCompletion = async (data: {
-    qualityRating?: number;
-    timeSpent?: number;
-    notes?: string;
-  }) => {
-    if (!completingTask) return;
-
-    await completeChore.mutateAsync({
-      choreId: completingTask.id,
-      pointsEarned: completingTask.points,
-      completedAt: new Date().toISOString(),
-      qualityRating: data.qualityRating,
-      timeSpent: data.timeSpent,
-      notes: data.notes,
-    } as NewCompletion);
-
-    setCompletingTask(null);
-  };
-
   const handleDeleteTask = async () => {
     if (!deletingTask) return;
     await deleteChore.mutateAsync(deletingTask.id);
@@ -114,8 +85,6 @@ export function TaskList({ tasks, showStats = true }: TaskListProps) {
 
   return (
     <div ref={debugRef} className="space-y-6">
-      {showStats && <TaskStats tasks={tasks} />}
-
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
         <div className="flex-1 w-full sm:max-w-md">
           <TaskSearch value={searchQuery} onChange={setSearchQuery} />
@@ -177,9 +146,6 @@ export function TaskList({ tasks, showStats = true }: TaskListProps) {
               >
                 <TaskCard
                   task={task}
-                  onComplete={
-                    !task.completed ? () => handleCompleteTask(task) : undefined
-                  }
                   onEdit={() => setEditingTask(task)}
                   onDelete={() => setDeletingTask(task)}
                 />
@@ -201,16 +167,6 @@ export function TaskList({ tasks, showStats = true }: TaskListProps) {
           onOpenChange={(open) => !open && setEditingTask(null)}
           task={editingTask}
           onSubmit={handleUpdateTask}
-        />
-      )}
-
-      {completingTask && (
-        <CompletionModal
-          open={true}
-          onOpenChange={(open) => !open && setCompletingTask(null)}
-          task={completingTask}
-          onConfirm={handleConfirmCompletion}
-          isCompleting={completeChore.isPending}
         />
       )}
 

@@ -28,6 +28,7 @@ export function useChores(includeArchived = false) {
   return useQuery({
     queryKey: choreKeys.list(includeArchived),
     queryFn: () => choreApi.getAll(includeArchived),
+    staleTime: 0, // Always refetch when invalidated for immediate UI updates
   });
 }
 

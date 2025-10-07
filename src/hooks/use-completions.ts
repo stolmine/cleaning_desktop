@@ -86,6 +86,7 @@ export function useCompleteChore() {
       // Invalidate chore queries
       queryClient.invalidateQueries({ queryKey: choreKeys.forDate(date) });
       queryClient.invalidateQueries({ queryKey: choreKeys.all });
+      queryClient.invalidateQueries({ queryKey: choreKeys.lists() }); // Explicit invalidation for Dashboard/Tasks
 
       // Invalidate completion queries
       queryClient.invalidateQueries({ queryKey: completionKeys.forDate(date) });
@@ -143,6 +144,7 @@ export function useDeleteCompletion() {
 
       // Invalidate chore queries to update completion status
       queryClient.invalidateQueries({ queryKey: choreKeys.all });
+      queryClient.invalidateQueries({ queryKey: choreKeys.lists() }); // Explicit invalidation for Dashboard/Tasks
       queryClient.invalidateQueries({ queryKey: choreKeys.forDate(date) });
 
       // Invalidate calendar
